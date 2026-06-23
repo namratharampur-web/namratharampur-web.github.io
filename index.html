@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Namratha Rampur — Web Developer & IT Freelancer</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0A1628;--card:#0F1C36;
+  --teal:#00D4B4;--teal2:#00B4D8;
+  --coral:#FF6B6B;--orange:#FF9F43;--yellow:#FFD93D;
+  --white:#F0FAFF;--muted:#7A9BBF;
+  --border:rgba(0,212,180,0.18);
+  --vh:100vh;
+}
+html,body{
+  width:100%;height:100%;
+  overflow:hidden; /* no default scroll */
+  font-family:'Poppins',sans-serif;
+  background:var(--bg);
+  color:var(--white);
+}
+
+/* ── CANVAS ── */
+#bg3d{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ══════════════════════════════
+   HORIZONTAL SCROLL CONTAINER
+   One long row of panels
+══════════════════════════════ */
+#scroll-container{
+  position:fixed;inset:0;z-index:1;
+  overflow:hidden;
+}
+
+#track{
+  display:flex;
+  flex-direction:row;
+  height:100vh;
+  width:max-content;
+  will-change:transform;
+  transition:transform 0.9s cubic-bezier(0.77,0,0.175,1);
+}
+
+/* ── EACH PANEL / PAGE ── */
+.panel{
+  width:100vw;
+  height:100vh;
+  flex-shrink:0;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:80px 6vw 40px;
+  overflow:hidden;
+}
+
+/* door effect: each panel has L+R door halves that open on arrival */
+.door-L,.door-R{
+  position:absolute;top:0;
+  width:50%;height:100%;
+  z-index:20;
+  transition: transform 1.0s cubic-bezier(0.86,0,0.07,1);
+  will-change:transform;
+  pointer-events:none;
+}
+.door-L{
+  left:0;
+  transform-origin:left center;
+  transform:rotateY(0deg);
+  background:linear-gradient(135deg,rgba(8,18,36,0.98),rgba(12,26,50,0.98));
+  border-right:2px solid rgba(0,212,180,0.3);
+  box-shadow:inset -10px 0 40px rgba(0,0,0,0.6);
+}
+.door-R{
+  right:0;
+  transform-origin:right center;
+  transform:rotateY(0deg);
+  background:linear-gradient(225deg,rgba(8,18,36,0.98),rgba(12,26,50,0.98));
+  border-left:2px solid rgba(0,212,180,0.3);
+  box-shadow:inset 10px 0 40px rgba(0,0,0,0.6);
+}
+/* handle glow */
+.door-L::after{content:'';position:absolute;right:14px;top:50%;transform:translateY(-50%);width:5px;height:56px;border-radius:5px;background:rgba(0,212,180,0.5);box-shadow:0 0 18px rgba(0,212,180,0.7);}
+.door-R::after{content:'';position:absolute;left:14px;top:50%;transform:translateY(-50%);width:5px;height:56px;border-radius:5px;background:rgba(0,212,180,0.5);box-shadow:0 0 18px rgba(0,212,180,0.7);}
+/* label on door face */
+.door-L .dlabel{position:absolute;bottom:40px;right:24px;font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:800;color:rgba(0,212,180,0.4);text-transform:uppercase;letter-spacing:0.15em;transform:rotate(-90deg);transform-origin:right bottom;}
+.door-R .dlabel{position:absolute;bottom:40px;left:24px;font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:800;color:rgba(0,212,180,0.4);text-transform:uppercase;letter-spacing:0.15em;transform:rotate(90deg);transform-origin:left bottom;}
+
+/* OPEN state — active panel */
+.panel.active{perspective:1800px;perspective-origin:50% 50%;}
+.panel.active .door-L{transform:rotateY(-152deg);}
+.panel.active .door-R{transform:rotateY(152deg);}
+
+/* content fades/scales in when panel is active */
+.panel-content{
+  position:relative;z-index:2;
+  width:100%;height:100%;
+  display:flex;align-items:center;
+  opacity:0;transform:scale(0.94) translateY(12px);
+  transition:opacity 0.7s 0.5s ease, transform 0.7s 0.5s ease;
+}
+.panel.active .panel-content{opacity:1;transform:scale(1) translateY(0);}
+
+/* ── NAV ── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 5vw;
+  background:rgba(10,22,40,0.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+.logo{font-family:'Nunito',sans-serif;font-size:1.5rem;font-weight:900;background:linear-gradient(135deg,#00D4B4,#FF6B6B,#FFD93D);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-decoration:none;}
+.nav-links{display:flex;gap:6px;list-style:none;align-items:center;}
+.nav-links button{
+  background:none;border:none;
+  color:var(--muted);font-size:0.82rem;font-weight:700;
+  font-family:'Nunito',sans-serif;cursor:pointer;
+  padding:7px 16px;border-radius:100px;
+  transition:background 0.2s,color 0.2s;
+}
+.nav-links button:hover,.nav-links button.active-nav{background:rgba(0,212,180,0.12);color:var(--white);}
+.nav-cta{background:linear-gradient(135deg,var(--teal),var(--teal2)) !important;color:#0A1628 !important;box-shadow:0 0 20px rgba(0,212,180,0.4);font-weight:900 !important;}
+
+/* ── PROGRESS DOTS ── */
+#dots{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
+  z-index:100;display:flex;gap:10px;align-items:center;
+}
+.dot{
+  width:8px;height:8px;border-radius:50%;
+  background:rgba(0,212,180,0.25);
+  border:1.5px solid rgba(0,212,180,0.4);
+  cursor:pointer;transition:all 0.3s;
+}
+.dot.active{background:var(--teal);box-shadow:0 0 10px var(--teal);width:24px;border-radius:4px;}
+
+/* ── ARROWS ── */
+.arrow{
+  position:fixed;top:50%;transform:translateY(-50%);
+  z-index:100;
+  background:rgba(15,28,54,0.85);
+  border:2px solid var(--border);
+  border-radius:50%;
+  width:48px;height:48px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;cursor:pointer;
+  transition:border-color 0.2s,transform 0.2s,box-shadow 0.2s;
+  backdrop-filter:blur(10px);
+  color:var(--teal);
+}
+.arrow:hover{border-color:var(--teal);box-shadow:0 0 20px rgba(0,212,180,0.3);transform:translateY(-50%) scale(1.1);}
+#arrow-left{left:16px;}
+#arrow-right{right:16px;}
+.arrow.hidden{opacity:0;pointer-events:none;}
+
+/* ── SCROLL HINT ── */
+#scroll-hint{
+  position:fixed;bottom:60px;right:32px;z-index:100;
+  display:flex;align-items:center;gap:8px;
+  font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:700;
+  color:rgba(0,212,180,0.5);letter-spacing:0.08em;text-transform:uppercase;
+  animation:hintPulse 2.5s ease-in-out infinite;
+}
+@keyframes hintPulse{0%,100%{opacity:0.5;}50%{opacity:1;}}
+.hint-arrow{font-size:1rem;}
+
+/* ══════════════════════
+   PANEL CONTENT STYLES
+══════════════════════ */
+
+/* ── HERO ── */
+.hero-inner{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:60px;align-items:center;width:100%;
+}
+.badge{display:inline-flex;align-items:center;gap:10px;background:rgba(0,212,180,0.12);border:2px solid rgba(0,212,180,0.3);border-radius:100px;padding:9px 22px;font-family:'Nunito',sans-serif;font-size:0.82rem;font-weight:800;color:var(--teal);margin-bottom:26px;box-shadow:0 4px 20px rgba(0,212,180,0.15);}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal);animation:lp 2s infinite;}
+@keyframes lp{0%,100%{box-shadow:0 0 10px var(--teal);}50%{opacity:0.4;box-shadow:0 0 4px var(--teal);}}
+h1.hero-title{font-family:'Nunito',sans-serif;font-size:clamp(2.4rem,4.5vw,4.2rem);font-weight:900;line-height:1.06;letter-spacing:-0.01em;margin-bottom:20px;}
+.t-teal{background:linear-gradient(135deg,#00D4B4,#00B4D8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.t-coral{background:linear-gradient(135deg,#FF6B6B,#FF9F43);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.t-yellow{background:linear-gradient(135deg,#FFD93D,#FF9F43);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.bw{display:inline-block;transition:transform 0.2s;cursor:default;}
+.bw:hover{transform:scale(1.1) rotate(-2deg);}
+.hero-sub{font-size:1rem;color:var(--muted);margin-bottom:32px;line-height:1.8;font-weight:500;}
+.hero-sub strong{color:var(--white);}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:40px;}
+.btn-main{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#00D4B4,#00B4D8);color:#0A1628;padding:14px 30px;border-radius:100px;font-weight:800;font-size:0.95rem;text-decoration:none;box-shadow:0 8px 28px rgba(0,212,180,0.4);transition:transform 0.2s,box-shadow 0.2s;font-family:'Nunito',sans-serif;}
+.btn-main:hover{transform:translateY(-3px);box-shadow:0 14px 40px rgba(0,212,180,0.6);}
+.btn-outline{display:inline-flex;align-items:center;gap:8px;color:var(--white);padding:14px 30px;border-radius:100px;font-weight:700;font-size:0.95rem;text-decoration:none;border:2px solid rgba(255,255,255,0.15);transition:border-color 0.2s,transform 0.2s;font-family:'Nunito',sans-serif;}
+.btn-outline:hover{border-color:var(--teal);transform:translateY(-3px);}
+.hero-stats{display:flex;gap:36px;flex-wrap:wrap;padding-top:28px;border-top:1px solid rgba(255,255,255,0.07);}
+.stat-val{font-family:'Nunito',sans-serif;font-size:2.2rem;font-weight:900;line-height:1;background:linear-gradient(135deg,#00D4B4,#FF6B6B);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.stat-lbl{font-size:0.72rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;}
+/* hero right — floating cards */
+.hero-right{display:flex;flex-direction:column;gap:14px;padding:20px;}
+.float-card{background:rgba(14,30,53,0.92);border:2px solid rgba(0,212,180,0.2);border-radius:20px;padding:16px 18px;backdrop-filter:blur(16px);box-shadow:0 8px 40px rgba(0,0,0,0.5);display:flex;align-items:center;gap:12px;animation:floatY 5s ease-in-out infinite;}
+.float-card:nth-child(2){animation-delay:-1.8s;border-color:rgba(255,107,107,0.2);}
+.float-card:nth-child(3){animation-delay:-3.5s;border-color:rgba(255,159,67,0.2);}
+.float-card:nth-child(4){animation-delay:-2.5s;border-color:rgba(255,217,61,0.2);}
+@keyframes floatY{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+.fc-ico{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;}
+.fc-t{background:rgba(0,212,180,0.18);}
+.fc-c{background:rgba(255,107,107,0.18);}
+.fc-o{background:rgba(255,159,67,0.18);}
+.fc-y{background:rgba(255,217,61,0.18);}
+.fc-title{font-size:0.82rem;font-weight:700;font-family:'Nunito',sans-serif;}
+.fc-sub{font-size:0.72rem;color:var(--muted);}
+.hero-code{background:rgba(12,24,46,0.95);border:2px solid rgba(0,212,180,0.2);border-radius:18px;padding:24px;font-family:'Courier New',monospace;font-size:0.8rem;line-height:1.8;flex:1;}
+.kw{color:#C792EA;}.str{color:#C3E88D;}.fn{color:var(--teal);}.cm{color:#546E7A;}.tg{color:#FF6B6B;}
+.cursor{display:inline-block;width:2px;height:1em;background:var(--teal);vertical-align:text-bottom;animation:blink 1s steps(1) infinite;}
+@keyframes blink{50%{opacity:0;}}
+
+/* ── SECTION HEADER ── */
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:800;color:var(--teal);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:14px;}
+.eyebrow::before{content:'●';font-size:0.45rem;}
+.sec-title{font-family:'Nunito',sans-serif;font-size:clamp(1.8rem,3vw,2.8rem);font-weight:900;line-height:1.1;letter-spacing:-0.01em;margin-bottom:10px;}
+.sec-sub{color:var(--muted);font-size:0.9rem;max-width:480px;margin-bottom:40px;line-height:1.8;font-weight:500;}
+.w-teal{color:var(--teal);}.w-coral{color:var(--coral);}.w-orange{color:var(--orange);}
+
+/* ── SERVICES PANEL ── */
+.services-layout{display:grid;grid-template-columns:280px 1fr;gap:50px;width:100%;align-items:start;}
+.svc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.svc{background:rgba(15,28,54,0.9);border:2px solid rgba(0,212,180,0.14);border-radius:20px;padding:24px 20px;backdrop-filter:blur(10px);transition:border-color 0.2s,transform 0.2s;}
+.svc:hover{border-color:rgba(0,212,180,0.35);transform:translateY(-4px);}
+.svc-ico{font-size:1.6rem;margin-bottom:12px;display:block;}
+.svc-name{font-family:'Nunito',sans-serif;font-size:0.95rem;font-weight:800;margin-bottom:7px;}
+.svc-desc{color:var(--muted);font-size:0.8rem;line-height:1.7;font-weight:500;}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.tag{font-size:0.68rem;font-weight:700;border-radius:100px;padding:3px 10px;font-family:'Nunito',sans-serif;}
+.tag-t{background:rgba(0,212,180,0.12);color:var(--teal);border:1.5px solid rgba(0,212,180,0.25);}
+.tag-c{background:rgba(255,107,107,0.12);color:var(--coral);border:1.5px solid rgba(255,107,107,0.25);}
+.tag-o{background:rgba(255,159,67,0.12);color:var(--orange);border:1.5px solid rgba(255,159,67,0.25);}
+
+/* ── PROCESS PANEL ── */
+.process-layout{width:100%;}
+.process-track{
+  display:flex;gap:0;align-items:stretch;
+  background:rgba(15,28,54,0.5);border:2px solid rgba(0,212,180,0.12);
+  border-radius:24px;overflow:hidden;margin-bottom:30px;
+}
+.proc{flex:1;padding:32px 24px;border-right:1px solid rgba(0,212,180,0.1);position:relative;}
+.proc:last-child{border-right:none;}
+.proc-bubble{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Nunito',sans-serif;font-size:1.3rem;font-weight:900;color:#0A1628;margin-bottom:18px;}
+.pb1{background:linear-gradient(135deg,#00D4B4,#00B4D8);box-shadow:0 6px 18px rgba(0,212,180,0.35);}
+.pb2{background:linear-gradient(135deg,#FF6B6B,#FF9F43);box-shadow:0 6px 18px rgba(255,107,107,0.35);}
+.pb3{background:linear-gradient(135deg,#FFD93D,#FF9F43);box-shadow:0 6px 18px rgba(255,217,61,0.35);}
+.pb4{background:linear-gradient(135deg,#6BCB77,#00D4B4);box-shadow:0 6px 18px rgba(107,203,119,0.35);}
+.proc-name{font-family:'Nunito',sans-serif;font-size:1rem;font-weight:800;margin-bottom:8px;}
+.proc-desc{color:var(--muted);font-size:0.82rem;line-height:1.7;}
+.proc-arrow{position:absolute;top:50%;right:-1px;transform:translateY(-50%);color:rgba(0,212,180,0.3);font-size:1.2rem;z-index:2;}
+.proc:last-child .proc-arrow{display:none;}
+/* tech mini grid below process */
+.mini-tech{display:flex;flex-wrap:wrap;gap:8px;}
+.mt{display:flex;align-items:center;gap:6px;background:rgba(15,28,54,0.8);border:1.5px solid rgba(0,212,180,0.12);border-radius:100px;padding:6px 14px;font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:700;color:var(--muted);transition:border-color 0.2s,color 0.2s;}
+.mt:hover{border-color:var(--teal);color:var(--white);}
+
+/* ── PRICING PANEL ── */
+.pricing-layout{display:grid;grid-template-columns:260px 1fr;gap:50px;width:100%;align-items:start;}
+.pricing-grid{display:flex;flex-direction:column;gap:14px;}
+.price-card{background:rgba(15,28,54,0.9);border:2px solid rgba(0,212,180,0.14);border-radius:20px;padding:28px 24px;backdrop-filter:blur(10px);position:relative;}
+.price-card.pop{border-color:var(--teal);box-shadow:0 0 40px rgba(0,212,180,0.15);}
+.pop-badge{position:absolute;top:-12px;left:22px;background:linear-gradient(135deg,var(--teal),var(--teal2));color:#0A1628;font-family:'Nunito',sans-serif;font-size:0.68rem;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;padding:4px 16px;border-radius:100px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,212,180,0.5);}
+.plan-row{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.plan-name{font-family:'Nunito',sans-serif;font-size:0.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;}
+.plan-price{font-family:'Nunito',sans-serif;font-size:2rem;font-weight:900;line-height:1;}
+.pp-teal{background:linear-gradient(135deg,#00D4B4,#00B4D8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.plan-note{color:var(--muted);font-size:0.78rem;margin-bottom:0;font-weight:500;}
+.pbtn{display:inline-block;padding:9px 20px;border-radius:100px;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.82rem;text-decoration:none;transition:transform 0.2s;}
+.pbtn:hover{transform:translateY(-2px);}
+.pbtn.outline{border:2px solid rgba(0,212,180,0.3);color:var(--teal);}
+.pbtn.filled{background:linear-gradient(135deg,#00D4B4,#00B4D8);color:#0A1628;}
+.price-right{display:flex;flex-direction:column;gap:12px;}
+.feat-group{background:rgba(15,28,54,0.8);border:2px solid rgba(0,212,180,0.1);border-radius:16px;padding:20px 22px;}
+.feat-group-title{font-family:'Nunito',sans-serif;font-size:0.8rem;font-weight:800;color:var(--teal);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px;}
+.feat-list{list-style:none;display:flex;flex-direction:column;gap:8px;}
+.feat-list li{display:flex;gap:8px;align-items:flex-start;font-size:0.82rem;color:var(--muted);font-family:'Nunito',sans-serif;font-weight:600;}
+.feat-list li::before{content:'✦';color:var(--teal);font-size:0.65rem;flex-shrink:0;margin-top:3px;}
+
+/* ── CONTACT PANEL ── */
+.contact-layout{display:grid;grid-template-columns:1fr 1.3fr;gap:50px;width:100%;align-items:start;}
+.contact-info{display:flex;flex-direction:column;gap:10px;}
+.cc{display:flex;gap:12px;align-items:center;padding:14px 18px;background:rgba(15,28,54,0.9);border:2px solid rgba(0,212,180,0.12);border-radius:16px;transition:border-color 0.2s,transform 0.2s;}
+.cc:hover{border-color:rgba(0,212,180,0.35);transform:translateX(6px);}
+.cc-ico{width:40px;height:40px;border-radius:12px;flex-shrink:0;background:rgba(0,212,180,0.12);border:2px solid rgba(0,212,180,0.2);display:flex;align-items:center;justify-content:center;font-size:1.05rem;}
+.cc-lbl{font-family:'Nunito',sans-serif;font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;font-weight:700;margin-bottom:2px;}
+.cc-val{font-family:'Nunito',sans-serif;font-weight:700;font-size:0.84rem;}
+.cc-val a{color:var(--white);text-decoration:none;transition:color 0.2s;}
+.cc-val a:hover{color:var(--teal);}
+.form-box{background:rgba(15,28,54,0.97);border:2px solid rgba(0,212,180,0.18);border-radius:24px;padding:32px;backdrop-filter:blur(16px);}
+.form-title{font-family:'Nunito',sans-serif;font-size:1.3rem;font-weight:900;margin-bottom:4px;}
+.form-sub{color:var(--muted);font-size:0.82rem;margin-bottom:22px;font-weight:500;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.fg{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+.fg label{font-family:'Nunito',sans-serif;font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;}
+.fg input,.fg select,.fg textarea{background:rgba(255,255,255,0.04);border:2px solid rgba(0,212,180,0.1);border-radius:12px;padding:10px 14px;color:var(--white);font-size:0.85rem;font-family:'Nunito',sans-serif;font-weight:600;outline:none;transition:border-color 0.2s;width:100%;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--teal);}
+.fg input::placeholder,.fg textarea::placeholder{color:rgba(122,155,191,0.45);}
+.fg select option{background:var(--card);}
+.fg textarea{resize:none;height:80px;}
+.sbtn{width:100%;background:linear-gradient(135deg,#00D4B4,#00B4D8);color:#0A1628;border:none;border-radius:100px;padding:13px;font-size:0.95rem;font-weight:900;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;font-family:'Nunito',sans-serif;box-shadow:0 8px 24px rgba(0,212,180,0.4);}
+.sbtn:hover{transform:translateY(-3px);box-shadow:0 14px 40px rgba(0,212,180,0.6);}
+
+/* panel bg tints */
+.panel:nth-child(odd) .panel-bg{background:rgba(14,30,53,0.4);}
+.panel-bg{position:absolute;inset:0;z-index:1;}
+
+/* glow orbs per panel */
+.orb{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:1;}
+.orb1{width:500px;height:500px;background:rgba(0,212,180,0.08);top:-100px;right:-100px;}
+.orb2{width:400px;height:400px;background:rgba(255,107,107,0.06);bottom:-100px;left:-50px;}
+.orb3{width:350px;height:350px;background:rgba(255,159,67,0.06);top:50%;right:10%;}
+
+#toast{position:fixed;bottom:60px;right:32px;background:rgba(15,28,54,0.97);border:2px solid var(--teal);color:var(--white);padding:13px 22px;border-radius:100px;font-family:'Nunito',sans-serif;font-size:0.88rem;font-weight:800;transform:translateY(80px);opacity:0;transition:all 0.35s;z-index:999;box-shadow:0 8px 28px rgba(0,212,180,0.3);}
+#toast.show{transform:translateY(0);opacity:1;}
+</style>
+</head>
+<body>
+<canvas id="bg3d"></canvas>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="logo" onclick="goTo(0);return false;">NR.dev ✦</a>
+  <ul class="nav-links">
+    <li><button onclick="goTo(0)">Home</button></li>
+    <li><button onclick="goTo(1)">Services</button></li>
+    <li><button onclick="goTo(2)">Process</button></li>
+    <li><button onclick="goTo(3)">Pricing</button></li>
+    <li><button onclick="goTo(4)" class="nav-cta">✦ Hire Me</button></li>
+  </ul>
+</nav>
+
+<!-- ARROWS -->
+<button class="arrow hidden" id="arrow-left" onclick="prev()">←</button>
+<button class="arrow" id="arrow-right" onclick="next()">→</button>
+
+<!-- DOTS -->
+<div id="dots">
+  <div class="dot active" onclick="goTo(0)"></div>
+  <div class="dot" onclick="goTo(1)"></div>
+  <div class="dot" onclick="goTo(2)"></div>
+  <div class="dot" onclick="goTo(3)"></div>
+  <div class="dot" onclick="goTo(4)"></div>
+</div>
+
+<!-- SCROLL HINT -->
+<div id="scroll-hint"><span class="hint-arrow">←</span> scroll or swipe <span class="hint-arrow">→</span></div>
+
+<!-- HORIZONTAL TRACK -->
+<div id="scroll-container">
+<div id="track">
+
+  <!-- ① HERO -->
+  <div class="panel active" id="p0">
+    <div class="orb orb1"></div><div class="orb orb2"></div>
+    <div class="door-L"><div class="dlabel">Home</div></div>
+    <div class="door-R"><div class="dlabel">Home</div></div>
+    <div class="panel-content">
+      <div class="hero-inner">
+        <div>
+          <div class="badge"><div class="live-dot"></div>Open to Freelance Projects</div>
+          <h1 class="hero-title">
+            <span class="bw">I build</span>
+            <span class="bw t-teal"> websites</span><br>
+            that make you<br>
+            <span class="bw t-coral">stand</span>
+            <span class="bw t-yellow"> out</span> ✦
+          </h1>
+          <p class="hero-sub"><strong>Frontend-focused web developer</strong> crafting fast, beautiful websites for startups and growing businesses — from landing pages to full-stack web apps.</p>
+          <div class="cta-row">
+            <a href="#" onclick="goTo(4);return false;" class="btn-main">✦ Start a Project</a>
+            <a href="#" onclick="goTo(1);return false;" class="btn-outline">Explore Services →</a>
+          </div>
+          <div class="hero-stats">
+            <div><div class="stat-val">10+</div><div class="stat-lbl">Projects</div></div>
+            <div><div class="stat-val">4+</div><div class="stat-lbl">Years Exp.</div></div>
+            <div><div class="stat-val">100%</div><div class="stat-lbl">Satisfaction</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="hero-right">
+            <div class="float-card"><div class="fc-ico fc-t">🚀</div><div><div class="fc-title">Site Deployed!</div><div class="fc-sub">yoursite.com is live</div></div></div>
+            <div class="float-card"><div class="fc-ico fc-c">⚡</div><div><div class="fc-title">PageSpeed 98</div><div class="fc-sub">Lighthouse Score</div></div></div>
+            <div class="float-card"><div class="fc-ico fc-o">💬</div><div><div class="fc-title">New Inquiry!</div><div class="fc-sub">Client loved the design</div></div></div>
+            <div class="hero-code">
+              <span class="cm">// ✨ building something great</span><br>
+              <span class="kw">const</span> <span class="fn">build</span> = (<span class="fn">idea</span>) =&gt; {<br>
+              &nbsp;&nbsp;<span class="kw">return</span> {<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;design: <span class="str">'beautiful'</span>,<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;code: <span class="str">'clean'</span>,<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;result: <span class="str">'✦ live'</span>,<br>
+              &nbsp;&nbsp;};<br>
+              };<span class="cursor"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② SERVICES -->
+  <div class="panel" id="p1">
+    <div class="orb orb1"></div><div class="orb orb3"></div>
+    <div class="door-L"><div class="dlabel">Services</div></div>
+    <div class="door-R"><div class="dlabel">Services</div></div>
+    <div class="panel-content">
+      <div class="services-layout">
+        <div>
+          <div class="eyebrow">What I Offer</div>
+          <h2 class="sec-title">Services built for <span class="w-teal">your goals</span> 🎯</h2>
+          <p class="sec-sub">Every project is unique. I tailor my approach to fit your budget, timeline, and business needs.</p>
+          <a href="#" onclick="goTo(4);return false;" class="btn-main" style="margin-top:8px;">✦ Get a Quote</a>
+        </div>
+        <div class="svc-grid">
+          <div class="svc" style="grid-column:span 2">
+            <span class="svc-ico">🌐</span>
+            <div class="svc-name">Website Design & Development</div>
+            <div class="svc-desc">End-to-end — design, development, deployment. Landing pages to full multi-page business sites.</div>
+            <div class="tag-row"><span class="tag tag-t">React / Next.js</span><span class="tag tag-t">JavaScript</span><span class="tag tag-t">Figma</span><span class="tag tag-t">Responsive</span></div>
+          </div>
+          <div class="svc"><span class="svc-ico">🛒</span><div class="svc-name">E-Commerce</div><div class="svc-desc">Cart flows, product pages & payment integration.</div><div class="tag-row"><span class="tag tag-c">Shopify</span><span class="tag tag-c">WooCommerce</span></div></div>
+          <div class="svc"><span class="svc-ico">⚙️</span><div class="svc-name">Web Apps</div><div class="svc-desc">Full-stack apps with React + Node.js & databases.</div><div class="tag-row"><span class="tag tag-o">Node.js</span><span class="tag tag-o">MongoDB</span></div></div>
+          <div class="svc"><span class="svc-ico">🤖</span><div class="svc-name">AI Features</div><div class="svc-desc">Chatbots, generators, smart search via Gemini & OpenAI.</div><div class="tag-row"><span class="tag tag-t">Gemini</span><span class="tag tag-t">OpenAI</span></div></div>
+          <div class="svc"><span class="svc-ico">🎨</span><div class="svc-name">UI/UX Design</div><div class="svc-desc">Wireframes & polished Figma designs, ready to implement.</div><div class="tag-row"><span class="tag tag-c">Figma</span><span class="tag tag-c">Prototype</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ PROCESS + TECH -->
+  <div class="panel" id="p2">
+    <div class="orb orb2"></div><div class="orb orb1"></div>
+    <div class="door-L"><div class="dlabel">Process</div></div>
+    <div class="door-R"><div class="dlabel">Process</div></div>
+    <div class="panel-content">
+      <div class="process-layout">
+        <div class="eyebrow">How It Works</div>
+        <h2 class="sec-title">From idea to <span class="w-coral">live website</span> 🚀</h2>
+        <div class="process-track">
+          <div class="proc">
+            <div class="proc-bubble pb1">01</div>
+            <div class="proc-name">Discovery Call</div>
+            <div class="proc-desc">We talk through your goals, audience, features & timeline to scope the project.</div>
+            <div class="proc-arrow">›</div>
+          </div>
+          <div class="proc">
+            <div class="proc-bubble pb2">02</div>
+            <div class="proc-name">Proposal & Design</div>
+            <div class="proc-desc">Detailed quote + wireframes or mockups before writing a single line of code.</div>
+            <div class="proc-arrow">›</div>
+          </div>
+          <div class="proc">
+            <div class="proc-bubble pb3">03</div>
+            <div class="proc-name">Development</div>
+            <div class="proc-desc">Clean, fast code with regular check-ins and a staging link so you see progress live.</div>
+            <div class="proc-arrow">›</div>
+          </div>
+          <div class="proc">
+            <div class="proc-bubble pb4">04</div>
+            <div class="proc-name">Launch & Handoff</div>
+            <div class="proc-desc">Deploy, hand over all source files, and walk you through running it confidently.</div>
+          </div>
+        </div>
+        <div style="margin-bottom:18px;"><div class="eyebrow">Tech Stack</div></div>
+        <div class="mini-tech">
+          <div class="mt">⚛️ React</div><div class="mt">▲ Next.js</div><div class="mt">🎨 Tailwind</div>
+          <div class="mt">🌀 Figma</div><div class="mt">📦 JavaScript</div><div class="mt">🟢 Node.js</div>
+          <div class="mt">🍃 MongoDB</div><div class="mt">🗄️ Supabase</div><div class="mt">🤖 Gemini AI</div>
+          <div class="mt">🐙 GitHub</div><div class="mt">▲ Vercel</div><div class="mt">☕ Java</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ PRICING -->
+  <div class="panel" id="p3">
+    <div class="orb orb3"></div><div class="orb orb2"></div>
+    <div class="door-L"><div class="dlabel">Pricing</div></div>
+    <div class="door-R"><div class="dlabel">Pricing</div></div>
+    <div class="panel-content">
+      <div class="pricing-layout">
+        <div>
+          <div class="eyebrow">Pricing</div>
+          <h2 class="sec-title">Transparent <span class="w-orange">flat-rate</span> pricing 💰</h2>
+          <p class="sec-sub">No hidden fees. Payment via UPI or bank transfer. International clients welcome.</p>
+          <div class="pricing-grid">
+            <div class="price-card">
+              <div class="plan-row"><div class="plan-name">Starter</div></div>
+              <div class="plan-price">₹8K</div>
+              <div class="plan-note">Landing page / portfolio</div>
+              <div style="margin-top:12px;"><a href="#" onclick="goTo(4);return false;" class="pbtn outline">Get Started</a></div>
+            </div>
+            <div class="price-card pop">
+              <div class="pop-badge">✦ Popular</div>
+              <div class="plan-row"><div class="plan-name">Business</div></div>
+              <div class="plan-price pp-teal">₹20K</div>
+              <div class="plan-note">Multi-page full site</div>
+              <div style="margin-top:12px;"><a href="#" onclick="goTo(4);return false;" class="pbtn filled">Get Started</a></div>
+            </div>
+            <div class="price-card">
+              <div class="plan-row"><div class="plan-name">Custom</div></div>
+              <div class="plan-price" style="font-size:1.5rem;line-height:1.2;">Let's<br>Talk</div>
+              <div class="plan-note">Web apps, AI, retainers</div>
+              <div style="margin-top:12px;"><a href="#" onclick="goTo(4);return false;" class="pbtn outline">Book a Call</a></div>
+            </div>
+          </div>
+        </div>
+        <div class="price-right">
+          <div class="feat-group">
+            <div class="feat-group-title">🌱 Starter includes</div>
+            <ul class="feat-list">
+              <li>Single-page website</li><li>Mobile responsive design</li>
+              <li>Contact form</li><li>Basic SEO</li><li>2 revisions · 5–7 days</li>
+            </ul>
+          </div>
+          <div class="feat-group">
+            <div class="feat-group-title">⭐ Business includes</div>
+            <ul class="feat-list">
+              <li>Up to 6 pages</li><li>Custom Figma design</li>
+              <li>React / Next.js build</li><li>CMS integration</li>
+              <li>Performance optimisation</li><li>3 revisions · 10–14 days</li>
+            </ul>
+          </div>
+          <div class="feat-group">
+            <div class="feat-group-title">🛠️ Custom includes</div>
+            <ul class="feat-list">
+              <li>Full-stack app</li><li>API & DB integration</li>
+              <li>AI feature implementation</li><li>E-commerce setup</li>
+              <li>Retainer & maintenance</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⑤ CONTACT -->
+  <div class="panel" id="p4">
+    <div class="orb orb1"></div><div class="orb orb2"></div>
+    <div class="door-L"><div class="dlabel">Contact</div></div>
+    <div class="door-R"><div class="dlabel">Contact</div></div>
+    <div class="panel-content">
+      <div class="contact-layout">
+        <div>
+          <div class="eyebrow">Contact</div>
+          <h2 class="sec-title">Let's build something <span class="w-teal">amazing</span> ✨</h2>
+          <p class="sec-sub">Have a project? I'll get back to you within 24 hours.</p>
+          <div class="contact-info">
+            <div class="cc"><div class="cc-ico">📧</div><div><div class="cc-lbl">Email</div><div class="cc-val"><a href="mailto:namratha.rampur@gmail.com">namratha.rampur@gmail.com</a></div></div></div>
+            <div class="cc"><div class="cc-ico">📞</div><div><div class="cc-lbl">Phone / WhatsApp</div><div class="cc-val"><a href="tel:+919353575778">+91 93535 75778</a></div></div></div>
+            <div class="cc"><div class="cc-ico">🌐</div><div><div class="cc-lbl">Portfolio</div><div class="cc-val"><a href="https://namratharampur-web.github.io/Namratha-portfolio/" target="_blank">Namratha Rampur — Software Engineer</a></div></div></div>
+            <div class="cc"><div class="cc-ico">🐙</div><div><div class="cc-lbl">GitHub</div><div class="cc-val"><a href="https://github.com/namratharampur-web" target="_blank">github.com/namratharampur-web</a></div></div></div>
+            <div class="cc"><div class="cc-ico">📍</div><div><div class="cc-lbl">Location</div><div class="cc-val">Delhi NCR · Remote Worldwide</div></div></div>
+          </div>
+        </div>
+        <div class="form-box">
+          <div class="form-title">Send a Message ✦</div>
+          <div class="form-sub">Tell me about your project — I'll put together a custom proposal.</div>
+          <div class="frow">
+            <div class="fg"><label>Name</label><input type="text" id="fname" placeholder="Priya Sharma"/></div>
+            <div class="fg"><label>Email</label><input type="email" id="femail" placeholder="you@company.com"/></div>
+          </div>
+          <div class="fg"><label>Service Needed</label>
+            <select id="fservice">
+              <option value="">Select a service...</option>
+              <option>Landing Page / Portfolio</option><option>Business Website</option>
+              <option>E-Commerce Store</option><option>Web Application</option>
+              <option>AI-Powered Feature</option><option>Maintenance & Support</option>
+              <option>UI/UX Design Only</option><option>Not sure — let's talk</option>
+            </select>
+          </div>
+          <div class="fg"><label>Budget</label>
+            <select id="fbudget">
+              <option value="">Select your budget...</option>
+              <option>Under ₹10,000</option><option>₹10,000 – ₹25,000</option>
+              <option>₹25,000 – ₹60,000</option><option>₹60,000+</option><option>Let's discuss</option>
+            </select>
+          </div>
+          <div class="fg"><label>Tell me about your project</label>
+            <textarea id="fmsg" placeholder="Describe your website, business, target audience..."></textarea>
+          </div>
+          <button class="sbtn" onclick="handleSubmit()">✦ Send Message</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end track -->
+</div><!-- end scroll-container -->
+
+<div id="toast">✦ Message sent! I'll reply within 24 hours.</div>
+
+<script>
+/* ══ THREE.JS BG ══ */
+(function(){
+  const c=document.getElementById('bg3d');
+  const r=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});
+  r.setPixelRatio(Math.min(devicePixelRatio,2));r.setClearColor(0,0);
+  const sc=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,200);
+  cam.position.set(0,0,28);
+  function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
+  resize();window.addEventListener('resize',resize);
+  const obs=[],cols=[0x00D4B4,0x00B4D8,0xFF6B6B,0xFF9F43,0xFFD93D,0x6BCB77];
+  const gs=[new THREE.SphereGeometry(1,32,32),new THREE.TorusGeometry(0.8,0.3,16,60),new THREE.OctahedronGeometry(0.9,0),new THREE.IcosahedronGeometry(0.9,0)];
+  for(let i=0;i<24;i++){
+    const m=new THREE.Mesh(gs[i%gs.length],new THREE.MeshPhongMaterial({color:cols[i%cols.length],transparent:true,opacity:0.07+Math.random()*0.08,shininess:120,wireframe:Math.random()>0.5}));
+    m.position.set((Math.random()-0.5)*60,(Math.random()-0.5)*40,(Math.random()-0.5)*18-5);
+    const s=0.5+Math.random()*2;m.scale.set(s,s,s);
+    m.userData={rx:(Math.random()-0.5)*0.007,ry:(Math.random()-0.5)*0.009,a:0.4+Math.random()*0.7,sp:0.3+Math.random()*0.5,of:Math.random()*Math.PI*2,by:m.position.y};
+    sc.add(m);obs.push(m);
+  }
+  sc.add(new THREE.AmbientLight(0xffffff,0.4));
+  const dl=new THREE.DirectionalLight(0x00D4B4,1.2);dl.position.set(10,20,10);sc.add(dl);
+  const pl=new THREE.PointLight(0xFF6B6B,1.0,60);pl.position.set(-15,-10,5);sc.add(pl);
+  let mx=0,my=0;
+  window.addEventListener('mousemove',e=>{mx=(e.clientX/innerWidth-0.5)*2;my=(e.clientY/innerHeight-0.5)*2;});
+  let t=0;
+  (function anim(){requestAnimationFrame(anim);t+=0.012;
+    obs.forEach(o=>{o.rotation.x+=o.userData.rx;o.rotation.y+=o.userData.ry;o.position.y=o.userData.by+Math.sin(t*o.userData.sp+o.userData.of)*o.userData.a;});
+    cam.position.x+=(mx*2-cam.position.x)*0.03;cam.position.y+=(-my*1.5-cam.position.y)*0.03;
+    cam.lookAt(sc.position);r.render(sc,cam);
+  })();
+})();
+
+/* ══ HORIZONTAL SCROLL ENGINE ══ */
+const TOTAL = 5;
+let current = 0;
+let animating = false;
+
+const track = document.getElementById('track');
+const panels = document.querySelectorAll('.panel');
+const dots = document.querySelectorAll('.dot');
+const navBtns = document.querySelectorAll('.nav-links button');
+
+function goTo(idx) {
+  if (idx < 0 || idx >= TOTAL || idx === current || animating) return;
+  animating = true;
+
+  // close doors on current panel before leaving
+  panels[current].classList.remove('active');
+
+  current = idx;
+
+  // move track
+  track.style.transform = `translateX(${-current * 100}vw)`;
+
+  // update dots
+  dots.forEach((d,i) => d.classList.toggle('active', i === current));
+
+  // update nav
+  navBtns.forEach((b,i) => b.classList.toggle('active-nav', i === current));
+
+  // update arrows
+  document.getElementById('arrow-left').classList.toggle('hidden', current === 0);
+  document.getElementById('arrow-right').classList.toggle('hidden', current === TOTAL-1);
+
+  // open new panel doors after track moves
+  setTimeout(() => {
+    panels[current].classList.add('active');
+    animating = false;
+  }, 200);
+
+  // hide scroll hint after first move
+  if (current > 0) document.getElementById('scroll-hint').style.display = 'none';
+}
+
+function next(){ goTo(current + 1); }
+function prev(){ goTo(current - 1); }
+
+/* ── KEYBOARD ── */
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') next();
+  if (e.key === 'ArrowLeft') prev();
+});
+
+/* ── MOUSE WHEEL ── */
+let wheelTimer;
+window.addEventListener('wheel', e => {
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      e.deltaX > 0 ? next() : prev();
+    } else {
+      e.deltaY > 0 ? next() : prev();
+    }
+  }, 30);
+}, { passive: true });
+
+/* ── TOUCH SWIPE ── */
+let touchStartX = 0, touchStartY = 0;
+window.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+}, { passive: true });
+window.addEventListener('touchend', e => {
+  const dx = touchStartX - e.changedTouches[0].clientX;
+  const dy = touchStartY - e.changedTouches[0].clientY;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+    dx > 0 ? next() : prev();
+  }
+}, { passive: true });
+
+/* ── FORM ── */
+function handleSubmit(){
+  const n=document.getElementById('fname').value.trim();
+  const e=document.getElementById('femail').value.trim();
+  const s=document.getElementById('fservice').value;
+  const m=document.getElementById('fmsg').value.trim();
+  if(!n||!e||!s||!m){alert('Please fill in your name, email, service, and message.');return;}
+  const t=document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),4000);
+  ['fname','femail','fservice','fbudget','fmsg'].forEach(id=>document.getElementById(id).value='');
+}
+</script>
+</body>
+</html>
